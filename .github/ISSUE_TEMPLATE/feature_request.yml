@@ -1,0 +1,11 @@
+name: Idea
+description: Something bedroomDJ should do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would help
+      description: What you are trying to get done, and where the app gets in the way today.
+    validations:
+      required: true

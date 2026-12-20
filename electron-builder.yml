@@ -1,0 +1,39 @@
+appId: app.bedroomdj
+productName: bedroomDJ
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+extraResources:
+  # Download / tag / file / backup, run with the system's Python 3.
+  - from: pipeline/
+    to: pipeline/
+    filter: ["**/*", "!**/__pycache__/**"]
+  # The analysis engine (see README): tempo, key, energy, beat grid.
+  - from: vendor/mlsidecar/
+    to: mlsidecar/
+  # yt-dlp, ffmpeg, deno and Python: the app uses its own, nothing has to be installed.
+  - from: vendor/tools/
+    to: tools/
+  - from: vendor/python/
+    to: python/
+    filter: ["**/*", "!**/__pycache__/**"]
+artifactName: ${productName}-${version}-mac-${arch}.${ext}
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+  icon: assets/icon.icns
+  category: public.app-category.music
+  # No Developer ID: scripts/sign.sh signs the built app ad hoc (Apple Silicon runs no unsigned code).
+  identity: null
+dmg:
+  sign: false
+publish: null
+# "normal": "maximum" takes very long on a 1 GB payload for little gain.
+compression: normal
+# Ad hoc signature for the packed app (Apple Silicon runs no unsigned code).
+afterPack: scripts/after-pack.js

@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; }
+body { @apply bg-ink-900 text-text font-sans text-[13px] antialiased select-none overflow-hidden; }
+.drag { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+
+@layer components {
+  .field { @apply h-8 rounded-md bg-ink-700 border border-line px-2.5 text-text placeholder:text-text-faint outline-none focus:border-accent; }
+  .btn { @apply h-8 px-3 rounded-md border border-line bg-ink-700 text-text hover:bg-ink-600 active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap; }
+  .btn-go { @apply h-8 px-4 rounded-md bg-accent text-ink-900 font-medium hover:brightness-110 active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap; }
+  .chip { @apply h-7 px-2.5 rounded-md bg-ink-700 text-text-dim hover:text-text inline-flex items-center gap-1.5 whitespace-nowrap; }
+  .chip-on { @apply bg-accent-soft text-accent hover:text-accent; }
+  .label { @apply text-[11px] uppercase tracking-wider text-text-faint; }
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2f2f3a; border-radius: 5px; border: 2px solid #0e0e12; }
+select.field { appearance: none; padding-right: 22px; background-image: linear-gradient(45deg, transparent 50%, #9a9aa8 50%), linear-gradient(135deg, #9a9aa8 50%, transparent 50%); background-position: calc(100% - 12px) 13px, calc(100% - 8px) 13px; background-size: 4px 4px; background-repeat: no-repeat; }

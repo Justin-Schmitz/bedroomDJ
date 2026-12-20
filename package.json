@@ -1,0 +1,45 @@
+{
+  "name": "bedroomdj",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist-electron/src-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && tsc -p tsconfig.electron.json",
+    "electron:dev": "tsc -p tsconfig.electron.json && concurrently \"npm run dev\" \"wait-on http://localhost:1421 && electron .\"",
+    "app": "npm run build && electron-builder --mac --publish=never",
+    "test": "vitest run && python3 -m unittest discover -s tests/pipeline -v",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "vendor": "scripts/fetch-tools.sh && scripts/build-engine.sh"
+  },
+  "dependencies": {
+    "axios": "^1.13.5",
+    "better-sqlite3": "^12.6.2",
+    "music-metadata": "^7.14.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "4.3.1",
+    "autoprefixer": "^10.4.24",
+    "concurrently": "8.2.2",
+    "electron": "30.0.6",
+    "electron-builder": "24.13.3",
+    "postcss": "^8.5.6",
+    "tailwindcss": "3.4.4",
+    "typescript": "5.4.5",
+    "vite": "5.3.1",
+    "vitest": "1.6.0",
+    "wait-on": "7.2.0"
+  },
+  "description": "From a playlist link to an arranged, exported DJ set.",
+  "license": "Apache-2.0",
+  "author": "bedroomDJ contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Justin-Schmitz/bedroomDJ.git"
+  }
+}

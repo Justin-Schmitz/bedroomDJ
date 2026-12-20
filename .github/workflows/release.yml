@@ -1,0 +1,119 @@
+name: Release
+
+# Push a tag vX.Y.Z (the same as "version" in package.json) to build the macOS disk image and
+# publish it as the GitHub Release of that tag. "Run workflow" builds it without publishing:
+# the disk image is then an artifact of the run.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but package.json says $version"; exit 1; }
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      # 3.11: what the analysis engine is built with.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: |
+          npx vitest run
+          python3 -m unittest discover -s tests/pipeline -v
+
+      # The engine and FFmpeg come from the AI DJ project at the commit pinned in
+      # scripts/build-engine.sh: built once per pin, then taken from the cache.
+      - name: Cache engine and FFmpeg
+        id: engine
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/mlsidecar
+            vendor/tools/ffmpeg
+            vendor/tools/FFMPEG-BUILD.txt
+            vendor/tools/FFMPEG-LICENSE-GPLv2.txt
+          key: engine-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-engine.sh') }}
+
+      - name: Build engine and FFmpeg
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          brew install pkgconf rubberband lame mpg123
+          scripts/build-engine.sh
+
+      - name: yt-dlp, deno, Python
+        run: scripts/fetch-tools.sh
+
+      - name: Package
+        run: npm run app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      # The packed app, with nothing of the runner's on the PATH but the system's own.
+      - name: Smoke test the packed app
+        run: |
+          res="release/mac-arm64/bedroomDJ.app/Contents/Resources"
+          codesign --verify --deep --strict release/mac-arm64/bedroomDJ.app
+          clean() { env -i HOME="$HOME" PATH="$PWD/$res/tools:/usr/bin:/bin" "$@"; }
+          clean yt-dlp --version
+          clean deno --version
+          clean ffmpeg -hide_banner -version | head -1
+          clean "$res/python/bin/python3" -c "import sys, ssl, sqlite3; sys.path.insert(0, '$res/pipeline'); import bdj_ops, bdj_spotify, djui; print('pipeline ok')"
+          AIDJ_ML_KEY=ci "$res/mlsidecar/mlsidecar" &
+          pid=$!
+          ok=0
+          for i in $(seq 1 90); do
+            sleep 2
+            if curl -fsS -H 'X-API-Key: ci' http://127.0.0.1:7433/health > /dev/null 2>&1; then ok=1; break; fi
+          done
+          kill "$pid" || true
+          [ "$ok" = 1 ] || { echo "The analysis engine did not start"; exit 1; }
+          echo "engine ok"
+
+      - name: Checksums
+        run: cd release && shasum -a 256 *.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bedroomDJ-mac-arm64
+          path: |
+            release/*.dmg
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.dmg release/SHA256SUMS.txt \
+            --title "bedroomDJ ${GITHUB_REF_NAME#v}" --generate-notes --notes-file .github/RELEASE_NOTES.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

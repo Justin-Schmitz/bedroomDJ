@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+release/
+# The engine, FFmpeg, yt-dlp, deno and Python the app ships: fetched and built by scripts/.
+vendor/
+__pycache__/
+*.pyc
+.DS_Store
+*.sqlite
+*.log
