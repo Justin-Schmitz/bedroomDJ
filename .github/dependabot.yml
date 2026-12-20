@@ -13,6 +13,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Vite, Vitest and the React plugin depend on each other's major version: one pull request.
+      build-tools:
+        patterns: [vite, vitest, '@vitejs/*']
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
@@ -22,4 +25,7 @@ updates:
       - dependency-name: react
         update-types: [version-update:semver-major]
       - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      # TypeScript 7 drops options the config uses; moved by hand with the config.
+      - dependency-name: typescript
         update-types: [version-update:semver-major]
