@@ -1,6 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --color-ink-900: #0e0e12;
+  --color-ink-800: #15151b;
+  --color-ink-700: #1c1c24;
+  --color-ink-600: #262631;
+  --color-ink-500: #34343f;
+  --color-line: #2a2a35;
+  --color-text: #e9e9ee;
+  --color-text-dim: #9a9aa8;
+  --color-text-faint: #676775;
+  --color-accent: #ff7a45;
+  --color-accent-soft: rgba(255, 122, 69, 0.14);
+  --color-good: #4fd1a1;
+  --color-bad: #ff5d73;
+  --color-star: #ffc94d;
+}
 
 html, body, #root { height: 100%; }
 body { @apply bg-ink-900 text-text font-sans text-[13px] antialiased select-none overflow-hidden; }

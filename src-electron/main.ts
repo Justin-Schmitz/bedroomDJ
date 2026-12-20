@@ -379,6 +379,7 @@ function createWindow(): void {
 }
 
 function shutDown(): void {
+  if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
   sidecar?.kill('SIGTERM');
   pipeline?.stop();
 }
@@ -387,16 +388,22 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {
+    // The window first: starting the tools and reading the library can take a while on a first launch.
+    let ready = false;
+    ipcMain.handle('ready', () => ready);
+    createWindow();
     try {
       await initBackend();
     } catch (e) {
+      console.error('[bedroomDJ] could not start:', e);
       dialog.showErrorBox('bedroomDJ could not start', (e as Error).message);
       shutDown();
       app.quit();
       return;
     }
     registerIpc();
-    createWindow();
+    ready = true;
+    send('ready');
   });
   // One window, and helpers that must not outlive it: closing the window quits the app.
   app.on('window-all-closed', () => { shutDown(); app.quit(); });
