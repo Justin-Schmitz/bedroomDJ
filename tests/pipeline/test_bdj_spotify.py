@@ -40,5 +40,25 @@ class SpotifyTest(unittest.TestCase):
         self.assertEqual(url, "https://music.youtube.com/search?q=A%20%26%20B%20C%20%231#songs")
 
 
+    def test_title_must_be_the_tracks_own_name(self):
+        import re
+        pat = bdj_spotify.title_pattern("VOGUE (feat. Tame Impala & FKA Twigs)")
+        self.assertTrue(re.search(pat, "Vogue (feat. Tame Impala)"))
+        self.assertFalse(re.search(pat, "Strike a Pose"))
+        self.assertTrue(re.search(bdj_spotify.title_pattern("Choosin' Texas"), "Choosin Texas"))
+        self.assertTrue(re.search(bdj_spotify.title_pattern("Show Me Love - Radio Edit"), "Show Me Love (Radio Edit)"))
+        self.assertFalse(re.search(bdj_spotify.title_pattern("Stop The Wedding!"), "Stop the Bus"))
+
+    def test_search_takes_one_match_and_stops_at_a_track_already_downloaded(self):
+        args = bdj_spotify.match_args({"artist": "Ashe", "title": "Stop The Wedding!", "seconds": 198})
+        self.assertIn("--break-on-existing", args)
+        self.assertEqual(args[args.index("--max-downloads") + 1], "1")
+        rule = args[args.index("--match-filter") + 1]
+        self.assertIn("duration>190 & duration<206", rule)
+        self.assertIn("title~='(?i)Stop\\W+The\\W+Wedding'", rule)
+        # No length known: the title alone decides.
+        self.assertNotIn("duration", " ".join(bdj_spotify.match_args({"artist": "A", "title": "B", "seconds": 0})))
+
+
 if __name__ == "__main__":
     unittest.main()
