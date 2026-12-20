@@ -37,13 +37,15 @@ const call = (channel: string, ...args: unknown[]) => window.bdj.invoke(channel,
 
 export const api = {
   on: (channel: string, listener: (payload: any) => void) => window.bdj.on(channel, listener),
+  /** False while the app is still starting its tools and reading the library. */
+  ready: (): Promise<boolean> => call('ready'),
   state: (): Promise<AppState> => call('state'),
   getStart: (url: string, tag: string): Promise<Reply> => call('get:start', { url, tag }),
   getStop: (): Promise<Reply> => call('get:stop'),
   getJob: (): Promise<Job> => call('get:job'),
   tracks: (q: TrackQuery): Promise<Track[]> => call('library:query', q),
   facets: (q: TrackQuery): Promise<{ genres: Facet[] }> => call('library:facets', q),
-  audio: (trackId: string): Promise<Uint8Array> => call('track:audio', trackId),
+  audio: (trackId: string): Promise<Uint8Array<ArrayBuffer>> => call('track:audio', trackId),
   cues: (trackId: string): Promise<CuePoint[]> => call('track:cues', trackId),
   revealTrack: (trackId: string): Promise<void> => call('track:reveal', trackId),
   keep: (trackIds: string[]): Promise<void> => call('track:keep', trackIds),

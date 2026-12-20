@@ -39,14 +39,19 @@ export default function App() {
     } catch (e) { setNotice(errorText(e)); }
   }, []);
 
-  useEffect(() => { void refresh(); }, [filter, refresh]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void api.ready().then(r => { if (r) setReady(true); });
+    return api.on('ready', () => setReady(true));
+  }, []);
+  useEffect(() => { if (ready) void refresh(); }, [ready, filter, refresh]);
   useEffect(() => {
     let timer: number | undefined;
-    const offChanged = api.on('changed', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 150); });
+    const offChanged = api.on('changed', () => { if (!ready) return; window.clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 150); });
     const offJob = api.on('job', setJob);
-    void api.getJob().then(j => { if (j.started) setJob(j); });
+    if (ready) void api.getJob().then(j => { if (j.started) setJob(j); });
     return () => { offChanged(); offJob(); window.clearTimeout(timer); };
-  }, [refresh]);
+  }, [refresh, ready]);
   useEffect(() => { if (!notice) return; const t = window.setTimeout(() => setNotice(''), 6000); return () => window.clearTimeout(t); }, [notice]);
 
   const select = useCallback((t: Track) => { setSelectedId(t.track_id); player.play(t, t.status === 'new'); }, [player.play]);
@@ -98,7 +103,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [tracks, selectedId, sheet, player, select, keep, drop, rate]);
 
-  if (!state) return <div className="h-full flex items-center justify-center text-text-faint drag">{notice || 'Starting…'}</div>;
+  if (!state) return <div className="h-full flex items-center justify-center text-text-faint drag">{notice || 'Starting…'}</div>;  // the top of the window stays draggable
 
   return (
     <div className="h-full flex flex-col">

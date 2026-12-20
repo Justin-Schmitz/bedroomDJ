@@ -34,6 +34,14 @@ const isInside = (file: string, folder: string) => file.startsWith(folder.replac
  * `statusForNew`), tags and genres are re-read from every file, a file that moved
  * keeps its track (matched by content), and tracks whose file is gone are removed.
  */
+/** The set tag and the genre a file's own tags carry (music-metadata 13 names the lists in the plural). */
+export function setTagAndGenre(common: { grouping?: string; comments?: unknown; genres?: string[] }): { grouping: string | null; genre: string | null } {
+  return {
+    grouping: fileTag({ grouping: common.grouping, comment: common.comments }),
+    genre: (common.genres?.[0] ?? '').trim() || null,
+  };
+}
+
 export class LibraryManager {
   private trackRepo: TrackRepository;
 
@@ -45,7 +53,7 @@ export class LibraryManager {
     const result: ScanResult = { found: 0, added: 0, removed: 0, errors: [] };
     const root = path.resolve(folder);
     if (!fs.existsSync(root)) { result.errors.push(`The library folder ${root} is not there.`); return result; }
-    const mm = require('music-metadata');
+    const mm: typeof import('music-metadata') = require('music-metadata');
     const files = await audioFiles(root);
     result.found = files.length;
     const onDisk = new Set(files);
@@ -53,8 +61,7 @@ export class LibraryManager {
     for (const file of files) {
       try {
         const metadata = await mm.parseFile(file, { duration: true });
-        const grouping = fileTag(metadata.common);
-        const genre = (metadata.common.genre?.[0] ?? '').trim() || null;
+        const { grouping, genre } = setTagAndGenre(metadata.common);
         let existing = await this.db.get<{ track_id: string }>('SELECT track_id FROM tracks WHERE file_path = ?', [file]);
         if (!existing) {
           // Not known at this path: the same audio at a path that no longer exists is a moved file.
