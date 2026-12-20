@@ -33,7 +33,7 @@
     "typescript": "5.4.5",
     "vite": "5.3.1",
     "vitest": "1.6.0",
-    "wait-on": "7.2.0"
+    "wait-on": "9.5.1"
   },
   "description": "From a playlist link to an arranged, exported DJ set.",
   "license": "Apache-2.0",
