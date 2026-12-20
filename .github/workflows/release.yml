@@ -82,7 +82,7 @@ jobs:
         run: |
           res="release/mac-arm64/bedroomDJ.app/Contents/Resources"
           codesign --verify --deep --strict release/mac-arm64/bedroomDJ.app
-          clean() { env -i HOME="$HOME" PATH="$PWD/$res/tools:/usr/bin:/bin" "$@"; }
+          clean() { env -i HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 PATH="$PWD/$res/tools:/usr/bin:/bin" "$@"; }
           clean yt-dlp --version
           clean deno --version
           clean ffmpeg -hide_banner -version | head -1
@@ -97,6 +97,8 @@ jobs:
           kill "$pid" || true
           [ "$ok" = 1 ] || { echo "The analysis engine did not start"; exit 1; }
           echo "engine ok"
+          # Nothing above may have written into the app.
+          codesign --verify --deep --strict release/mac-arm64/bedroomDJ.app
 
       - name: Checksums
         run: cd release && shasum -a 256 *.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt

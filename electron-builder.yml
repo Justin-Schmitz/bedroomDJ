@@ -20,7 +20,6 @@ extraResources:
     to: tools/
   - from: vendor/python/
     to: python/
-    filter: ["**/*", "!**/__pycache__/**"]
 artifactName: ${productName}-${version}-mac-${arch}.${ext}
 mac:
   target:

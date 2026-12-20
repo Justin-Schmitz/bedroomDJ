@@ -59,6 +59,10 @@ if [ "$(cat "$PY/bdj.version" 2>/dev/null)" != "$PYTHON_VERSION+$PYTHON_RELEASE"
   # The pipeline uses the standard library only: leave out what it never loads.
   rm -rf "$PY"/lib/python3.*/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3} "$PY"/lib/python3.*/site-packages/pip* \
          "$PY"/lib/{tcl,tk,itcl,thread}* "$PY"/lib/libtcl* "$PY"/lib/libtk* "$PY/include" "$PY/share"
+  # Compiled once here and never checked against the sources again: at run time Python must not
+  # write into the app, which would break its signature.
+  find "$PY" -name __pycache__ -type d -prune -exec rm -rf {} +
+  "$PY/bin/python3" -m compileall -q --invalidation-mode unchecked-hash "$PY/lib" > /dev/null || true
   echo "$PYTHON_VERSION+$PYTHON_RELEASE" > "$PY/bdj.version"
 fi
 echo "Tools ready in vendor/."
