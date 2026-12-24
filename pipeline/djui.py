@@ -283,6 +283,9 @@ def api_settings_save(body):
             # Windows cannot swap the program in place: free the port, start a new copy, leave.
             if SERVER:
                 SERVER[0].server_close()
+            if os.environ.get("DJUI_RESTART_EXIT"):
+                # An app that runs this as its helper starts the new copy itself, so it can stop it too.
+                os._exit(int(os.environ["DJUI_RESTART_EXIT"]))
             subprocess.Popen([sys.executable] + [a for a in sys.argv if a != "--window"], env=os.environ)
             os._exit(0)
         os.execv(sys.executable, [sys.executable, "-u"] + sys.argv)

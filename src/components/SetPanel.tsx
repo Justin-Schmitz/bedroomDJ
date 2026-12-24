@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, AppState, clock, errorText } from '../api';
+import { FILE_MANAGER } from '../platform';
 import { EnergyArc, Playlist, Track } from '../types';
 
 const ARCS: [EnergyArc, string][] = [['build', 'Build up'], ['wave', 'Wave'], ['peak', 'Peak'], ['cool-down', 'Cool down']];
@@ -102,7 +103,7 @@ export function SetPanel({ state, listTag, playingId, onPlay }: Props) {
             <button className="btn flex-1" onClick={() => void exportAs('m3u')}>M3U</button>
             <button className="btn" onClick={() => void exportAs('csv')}>CSV</button>
           </div>
-          {saved && <button className="text-[12px] text-good truncate w-full text-left hover:underline" onClick={() => void api.reveal(saved)} title={saved}>Saved · show in Finder</button>}
+          {saved && <button className="text-[12px] text-good truncate w-full text-left hover:underline" onClick={() => void api.reveal(saved)} title={saved}>Saved · show in {FILE_MANAGER}</button>}
         </div>
       )}
     </div>

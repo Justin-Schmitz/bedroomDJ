@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState, Facet } from '../api';
+import { TRASH } from '../platform';
 import { Track } from '../types';
 
 export interface Filter { view: 'new' | 'all'; tag: string; genre: string; search: string }
@@ -107,7 +108,7 @@ export function TrackList(p: Props) {
                     <td className="pr-3 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                       <span className={on ? '' : 'opacity-0 group-hover:opacity-100'}>
                         {t.status === 'new' && <button className="chip h-6 mr-1 hover:text-good" onClick={() => p.onKeep([t.track_id])} title="Keep (K)">Keep</button>}
-                        <button className="chip h-6 hover:text-bad" onClick={() => p.onDrop(t)} title="Drop: to the Trash, never downloaded again (D)">Drop</button>
+                        <button className="chip h-6 hover:text-bad" onClick={() => p.onDrop(t)} title={`Drop: to the ${TRASH}, never downloaded again (D)`}>Drop</button>
                       </span>
                     </td>
                   </tr>
