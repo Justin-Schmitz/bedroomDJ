@@ -23,7 +23,7 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [sheet, setSheet] = useState<'' | 'backup' | 'settings' | 'welcome'>('');
   /** A link pasted in the welcome, handed to the top bar. */
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState({ text: '' });
   const [notice, setNotice] = useState('');
   const player = usePlayer();
   const filterRef = useRef(filter);
@@ -122,7 +122,7 @@ export default function App() {
       </div>
       <Player player={player} />
       {notice && <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-md bg-ink-600 border border-line shadow-xl max-w-[70%] select-text">{notice}</div>}
-      {sheet === 'welcome' && <Welcome onClose={pasted => { localStorage.setItem(WELCOMED, '1'); if (pasted) setLink(pasted); setSheet(''); void refresh(); }} />}
+      {sheet === 'welcome' && <Welcome onClose={pasted => { localStorage.setItem(WELCOMED, '1'); if (pasted) setLink({ text: pasted }); setSheet(''); void refresh(); }} />}
       {sheet === 'backup' && <BackupSheet state={state} onClose={() => setSheet('')} onChanged={() => void refresh()} />}
       {sheet === 'settings' && <SettingsSheet onClose={() => setSheet('')} onSaved={() => void refresh()} onWelcome={() => setSheet('welcome')} />}
     </div>
