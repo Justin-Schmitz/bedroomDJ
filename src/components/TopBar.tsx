@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { api, AppState, errorText, Job } from '../api';
 import { WINDOWS } from '../platform';
 
 interface Props {
   state: AppState;
-  /** A link pasted in the welcome, ready to get. */
-  link: string;
+  /** A link pasted in the welcome, ready to get. A new object each time: the same link can come twice. */
+  link: { text: string };
   job: Job | null;
   onJob: (job: Job) => void;
   onBackup: () => void;
@@ -23,7 +23,8 @@ export function TopBar({ state, link, job, onJob, onBackup, onSettings, onHelp }
 
   useEffect(() => { if (!tag && state.month) setTag(state.month); }, [state.month]);  // eslint-disable-line
 
-  useEffect(() => { if (link) setUrl(link); }, [link]);
+  // Before the screen is drawn: the welcome never closes onto an empty field.
+  useLayoutEffect(() => { if (link.text) setUrl(link.text); }, [link]);
 
   const start = async () => {
     setError('');

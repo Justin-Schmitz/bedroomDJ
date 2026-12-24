@@ -4,6 +4,7 @@ import * as path from 'path';
 import { cleanUp, readSettings, Running, Sandbox, sandbox, start } from './harness';
 import { at, button, inMain, made, welcomeGone } from './welcome';
 
+const LINK = 'https://www.youtube.com/playlist?list=PLtest';
 let box: Sandbox, run: Running | null = null;
 beforeEach(() => { box = sandbox(); });
 afterEach(async () => { await run?.close(); run = null; cleanUp(box); });
@@ -38,10 +39,28 @@ describe('welcome on a first start: refusals, Skip, keyboard', () => {
     await at(page, 0);
     await run.pick(''); await button(page, 'Browse').click();
     await page.keyboard.press('Enter'); await at(page, 1);
-    await page.keyboard.type('https://www.youtube.com/playlist?list=PLtest');
+    await page.keyboard.type(LINK);
+    expect(await page.getByLabel('Playlist link').inputValue()).toBe(LINK);
     await page.keyboard.press('Enter'); await at(page, 2);
     await page.keyboard.press('Enter'); await at(page, 3);
+    // What the field holds at the very moment the welcome is gone, not a little later.
+    await page.evaluate(() => {
+      new MutationObserver((_, self) => {
+        if (document.querySelector('[role=dialog]')) return;
+        self.disconnect();
+        document.body.dataset.first = document.querySelector<HTMLInputElement>('input[placeholder^="Paste a YouTube"]')!.value;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
     await page.keyboard.press('Enter'); await welcomeGone(page);
-    expect(await page.getByPlaceholder('Paste a YouTube or Spotify link or playlist').inputValue()).toBe('https://www.youtube.com/playlist?list=PLtest');
+    expect(await page.evaluate(() => document.body.dataset.first)).toBe(LINK);
+
+    // The same link once more, after the field was emptied.
+    const field = page.getByPlaceholder('Paste a YouTube or Spotify link or playlist');
+    await field.fill('');
+    await button(page, 'Help').click(); await at(page, 0);
+    await button(page, 'Next').click(); await at(page, 1);
+    await page.getByLabel('Playlist link').fill(LINK);
+    await button(page, 'Skip').click(); await welcomeGone(page);
+    expect(await field.inputValue()).toBe(LINK);
   });
 });
