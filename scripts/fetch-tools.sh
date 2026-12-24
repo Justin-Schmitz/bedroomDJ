@@ -26,6 +26,7 @@ case "$(uname -sm)" in
     ;;
   MINGW64*x86_64|MSYS*x86_64)
     WINDOWS=1
+    PATH="/usr/bin:$PATH"       # Git Bash's find and tar, not the Windows programs of the same name
     YTDLP_FILE=yt-dlp_win.zip
     YTDLP_SHA256=838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7
     DENO_FILE=deno-x86_64-pc-windows-msvc.zip
@@ -44,9 +45,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bdj-tools.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
+# Git Bash has sha256sum and, as GitHub runs it, no shasum; an older macOS has shasum only.
+sha256() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'; }
+
 fetch() {  # fetch URL SHA256 FILE
   curl -fsSL --retry 3 -o "$3" "$1"
-  local got; got="$(shasum -a 256 "$3" | awk '{print $1}')"
+  local got; got="$(sha256 "$3")"
   [ "$got" = "$2" ] || { echo "SHA-256 mismatch for $1: got $got" >&2; exit 1; }
 }
 

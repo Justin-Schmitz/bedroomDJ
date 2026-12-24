@@ -65,9 +65,11 @@ jobs:
 
       # The engine and FFmpeg come from the AI DJ project at the commit pinned in
       # scripts/build-engine.sh: built once per pin, then taken from the cache.
+      # Saved straight after the build, not at the end of the job: a later step that fails must not
+      # cost the build again.
       - name: Cache engine and FFmpeg
         id: engine
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             vendor/mlsidecar
@@ -81,6 +83,17 @@ jobs:
         run: |
           brew install pkgconf rubberband lame mpg123
           scripts/build-engine.sh
+
+      - name: Keep engine and FFmpeg
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            vendor/mlsidecar
+            vendor/tools/ffmpeg
+            vendor/tools/FFMPEG-BUILD.txt
+            vendor/tools/FFMPEG-LICENSE-GPLv2.txt
+          key: ${{ steps.engine.outputs.cache-primary-key }}
 
       - name: yt-dlp, deno, Python
         run: scripts/fetch-tools.sh
@@ -161,7 +174,7 @@ jobs:
 
       - name: Cache engine
         id: engine
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: vendor/mlsidecar
           key: engine-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-engine.sh') }}
@@ -169,6 +182,13 @@ jobs:
       - name: Build engine
         if: steps.engine.outputs.cache-hit != 'true'
         run: scripts/build-engine.sh
+
+      - name: Keep engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/mlsidecar
+          key: ${{ steps.engine.outputs.cache-primary-key }}
 
       - name: yt-dlp, deno, FFmpeg, Python
         run: scripts/fetch-tools.sh
@@ -189,9 +209,13 @@ jobs:
           for i in $(seq 1 60); do [ -f "$app/Uninstall bedroomDJ.exe" ] && break; sleep 2; done
           ls "$app"
           res="$app/resources"
-          export PATH="$res/tools:/c/Windows/System32:/c/Windows:/usr/bin"
+          # Git Bash's own tools before Windows' (its "find" is another program); neither has a
+          # Python, an FFmpeg or a downloader.
+          export PATH="$res/tools:/usr/bin:/c/Windows/System32:/c/Windows"
           yt-dlp --version
-          (yt-dlp -v 2>&1 || true) | grep -i "portable config"
+          # It reads the settings file next to it (its messages in UTF-8).
+          said="$(yt-dlp -v 2>&1 || true)"
+          echo "$said" | grep -i "portable config" || { echo "$said"; echo "yt-dlp did not read its settings file"; exit 1; }
           deno --version
           ffmpeg -hide_banner -version | head -1
           PYTHONDONTWRITEBYTECODE=1 "$res/python/python.exe" -c "import sys, ssl, sqlite3, ctypes; sys.path.insert(0, sys.argv[1]); import bdj_ops, bdj_spotify, djui; print('pipeline ok')" "$(cygpath -w "$res/pipeline")"
