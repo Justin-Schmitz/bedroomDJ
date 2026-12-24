@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as fs from 'fs';
 import * as os from 'os';
 import { isShareAddress, onNetwork, onNetworkMount } from '../src-electron/folders';
 
@@ -24,4 +25,8 @@ describe('is a folder on a network drive', () => {
     expect(isShareAddress('D:\\Music\\DJ')).toBe(false);
   });
   it('a folder on this computer is not', async () => { expect(await onNetwork(os.tmpdir())).toBe(false); });
+  // The runner's own administrative share: a real network path without a second computer.
+  it.runIf(process.platform === 'win32' && fs.existsSync('\\\\localhost\\C$'))('a real Windows share is', async () => {
+    expect(await onNetwork('\\\\localhost\\C$\\Windows')).toBe(true);
+  });
 });

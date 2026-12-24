@@ -1,0 +1,4 @@
+# The same line endings everywhere: a Windows checkout must not turn the shell scripts into CRLF.
+* text=auto eol=lf
+*.png binary
+*.icns binary

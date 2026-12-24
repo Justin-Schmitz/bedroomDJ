@@ -57,7 +57,23 @@ class DropTest(unittest.TestCase):
         trashed = [os.path.join(d, f) for d, _s, fs in os.walk(TRASH) for f in fs if f == "Some Artist - Drop Me.mp3"]
         self.assertEqual(len(trashed), 1)
         self.assertIn("youtube DROPME_0001", read("downloaded.txt").split("\n"))
-        self.assertIn("Some Artist\tDrop Me\tDance/HOUSE/Some Artist - Drop Me.mp3", read("rejected.tsv"))
+        self.assertIn("Some Artist\tDrop Me\t" + os.path.normpath("Dance/HOUSE/Some Artist - Drop Me.mp3"), read("rejected.tsv"))
+
+    def test_drop_in_two_steps_leaves_the_file_to_the_app(self):
+        path = make_track("Dance/HOUSE/Some Artist - Bin Me.mp3", video="BINME__0001")
+        lrc = os.path.splitext(path)[0] + ".lrc"
+        with open(lrc, "w", encoding="utf-8") as fh:
+            fh.write("la")
+        copy = os.path.join(BACKUP, "Dance/HOUSE/Some Artist - Bin Me.mp3")
+        started = bdj_ops.drop_start(path, 1, "Some Artist", "Bin Me")
+        self.assertEqual(started["files"], [os.path.abspath(path), os.path.abspath(lrc)])
+        self.assertTrue(os.path.exists(path) and os.path.exists(copy))       # nothing has moved yet
+        self.assertIn("youtube BINME__0001", read("downloaded.txt").split("\n"))
+        for name in started["files"]:
+            os.remove(name)                                                 # what the Recycle Bin does
+        self.assertTrue(bdj_ops.drop_finish(started["rel"])["ok"])
+        self.assertFalse(os.path.exists(copy))
+        self.assertTrue(os.path.exists(os.path.join(BACKUP, "_Rejected/Dance/HOUSE/Some Artist - Bin Me.mp3")))
 
     def test_drop_refuses_a_file_outside_the_library(self):
         outside = os.path.join(ROOT, "elsewhere.mp3")
@@ -73,7 +89,7 @@ class DropTest(unittest.TestCase):
         os.rename(BACKUP, away)
         try:
             self.assertTrue(bdj_ops.drop(path)["ok"])
-            self.assertEqual(bdj_ops.load_pending(), [{"op": "reject", "rel": "Dance/HOUSE/Some Artist - Later.mp3"}])
+            self.assertEqual(bdj_ops.load_pending(), [{"op": "reject", "rel": os.path.normpath("Dance/HOUSE/Some Artist - Later.mp3")}])
             self.assertEqual(bdj_ops.flush(), 0)
         finally:
             os.rename(away, BACKUP)
@@ -87,7 +103,7 @@ class RegenreTest(unittest.TestCase):
         path = make_track("Dance/HOUSE/Some Artist - Move Me.mp3")
         reply = bdj_ops.regenre(path, "techno")
         self.assertTrue(reply["ok"], reply)
-        new = os.path.join(LIB, "Dance/TECHNO/Some Artist - Move Me.mp3")
+        new = os.path.join(LIB, "Dance", "TECHNO", "Some Artist - Move Me.mp3")   # the exact path, as the app lists it
         self.assertEqual(reply["path"], new)
         self.assertEqual(reply["genre"], "Techno")
         self.assertFalse(os.path.exists(path))

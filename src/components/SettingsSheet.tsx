@@ -57,10 +57,11 @@ export function SettingsSheet({ onClose, onSaved, onWelcome }: { onClose: () => 
         </label>
         {useBackup && <>
           {folder('backup', 'Backup', 'a folder on another disk or a network share')}
-          <div className="flex items-center gap-2 mb-2">
+          {/* Only macOS connects a share for the app; Windows does that itself, in File Explorer. */}
+          {form.mac && <div className="flex items-center gap-2 mb-2">
             <label className="w-24 text-text-dim shrink-0">Share address</label>
             <input className="field flex-1 select-text font-mono text-[12px]" value={form.connect ?? ''} placeholder="Optional, to connect a network share: smb://name@host/share" onChange={e => set('connect', e.target.value)} />
-          </div>
+          </div>}
         </>}
         <div className="flex items-center gap-2 mb-5">
           <label className="w-24 text-text-dim shrink-0">Discogs token</label>

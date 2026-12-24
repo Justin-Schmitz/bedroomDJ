@@ -1,6 +1,7 @@
 """bdj_ops - what bedroomDJ does to a track that is already in the library.
 
-  drop      the file goes to the Trash, its backup copy moves into the backup's rejected
+  drop      the file goes to the Trash (on Windows the app itself moves it to the Recycle Bin,
+            between drop_start and drop_finish), its backup copy moves into the backup's rejected
             folder, and it is remembered so a later playlist download skips it
   regenre   the genre tag is rewritten and the file moves to that genre's folder, in the
             library and in the backup
@@ -13,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 
 import djconf
 import djtag
@@ -167,20 +169,32 @@ def remember(path, rel, stars, artist, title):
         fh.write("\t".join([datetime.date.today().isoformat(), str(stars), artist, title, rel, url]).replace("\n", " ") + "\n")
 
 
-def drop(path, stars=0, artist="", title=""):
+def drop_start(path, stars=0, artist="", title=""):
+    """Remember the drop; returns the files that now have to go: the track, then its lyrics if any."""
     rel = library_rel(path)
     if rel is None:
         return {"ok": False, "output": "That file is not in the library."}
     path = os.path.abspath(path)
-    problems = []
     remember(path, rel, stars, artist, title)
-    folder = os.path.join(trash_root(), "bedroomDJ dropped %s" % datetime.date.today().isoformat())
-    lrc = with_lrc(path)
-    move(path, os.path.join(folder, rel))
-    if os.path.exists(lrc):
-        move(lrc, os.path.join(folder, with_lrc(rel)))
+    return {"ok": True, "rel": rel, "files": [p for p in (path, with_lrc(path)) if os.path.exists(p)]}
+
+
+def drop_finish(rel):
+    """The track has left the library: take it out of the backup too."""
+    problems = []
     backup_step({"op": "reject", "rel": rel}, problems)
     return {"ok": not problems, "output": "\n".join(problems) or "Dropped."}
+
+
+def drop(path, stars=0, artist="", title=""):
+    started = drop_start(path, stars, artist, title)
+    if not started["ok"]:
+        return started
+    rel = started["rel"]
+    folder = os.path.join(trash_root(), "bedroomDJ dropped %s" % datetime.date.today().isoformat())
+    for src, name in zip(started["files"], (rel, with_lrc(rel))):
+        move(src, os.path.join(folder, name))
+    return drop_finish(rel)
 
 
 def regenre(path, genre):
@@ -191,7 +205,8 @@ def regenre(path, genre):
     if not genre:
         return {"ok": False, "output": "That is not one of the collection's genres."}
     path = os.path.abspath(path)
-    dest = os.path.join(djtag.LIBRARY, djtag.GENRES[genre], os.path.basename(path))
+    # normpath: a genre folder is written "Dance/HOUSE", and the app knows files by their exact path.
+    dest = os.path.normpath(os.path.join(djtag.LIBRARY, djtag.GENRES[genre], os.path.basename(path)))
     moving = os.path.normcase(dest) != os.path.normcase(path)
     if moving and os.path.exists(dest):
         return {"ok": False, "output": "A file of that name is already in %s." % djtag.short(os.path.dirname(dest))}
@@ -214,8 +229,32 @@ def regenre(path, genre):
     return {"ok": True, "path": dest, "genre": genre, "output": "\n".join(problems)}
 
 
+def dropped(body):
+    return body.get("path"), int(body.get("stars") or 0), str(body.get("artist") or ""), str(body.get("title") or "")
+
+
 def api_drop(body):
-    return drop(body.get("path"), int(body.get("stars") or 0), str(body.get("artist") or ""), str(body.get("title") or ""))
+    return drop(*dropped(body))
+
+
+def api_drop_start(body):
+    return drop_start(*dropped(body))
+
+
+def api_drop_finish(body):
+    return drop_finish(str(body.get("rel") or ""))
+
+
+def api_job(body):
+    """The pipeline's job report. Stopping on Windows also stops what the downloader started:
+    there a stopped program's children run on."""
+    import djui
+    proc = djui.JOB.get("proc")
+    if djconf.IS_WIN and body.get("stop") and proc:
+        djui.JOB["stopped"] = True
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, **djconf.QUIET)
+    return djui.api_job(body)
 
 
 def api_regenre(body):
