@@ -21,7 +21,9 @@ export default function App() {
   const [filter, setFilter] = useState<Filter>({ view: 'new', tag: '', genre: '', search: '' });
   const [selectedId, setSelectedId] = useState('');
   const [job, setJob] = useState<Job | null>(null);
-  const [sheet, setSheet] = useState<'' | 'backup' | 'settings' | 'welcome'>(() => (localStorage.getItem(WELCOMED) ? '' : 'welcome'));
+  const [sheet, setSheet] = useState<'' | 'backup' | 'settings' | 'welcome'>('');
+  /** A link pasted in the welcome, handed to the top bar. */
+  const [link, setLink] = useState('');
   const [notice, setNotice] = useState('');
   const player = usePlayer();
   const filterRef = useRef(filter);
@@ -52,6 +54,9 @@ export default function App() {
     if (ready) void api.getJob().then(j => { if (j.started) setJob(j); });
     return () => { offChanged(); offJob(); window.clearTimeout(timer); };
   }, [refresh, ready]);
+  // The welcome is for a first start only: anyone with saved settings goes straight to their library.
+  const known = !!state;
+  useEffect(() => { if (state && !state.configured && !localStorage.getItem(WELCOMED)) setSheet('welcome'); }, [known]);  // eslint-disable-line
   useEffect(() => { if (!notice) return; const t = window.setTimeout(() => setNotice(''), 6000); return () => window.clearTimeout(t); }, [notice]);
 
   const select = useCallback((t: Track) => { setSelectedId(t.track_id); player.play(t, t.status === 'new'); }, [player.play]);
@@ -107,7 +112,7 @@ export default function App() {
 
   return (
     <div className="h-full flex flex-col">
-      <TopBar state={state} job={job} onJob={setJob} onBackup={() => setSheet('backup')} onSettings={() => setSheet('settings')} onHelp={() => setSheet('welcome')} />
+      <TopBar state={state} link={link} job={job} onJob={setJob} onBackup={() => setSheet('backup')} onSettings={() => setSheet('settings')} onHelp={() => setSheet('welcome')} />
       <div className="flex-1 min-h-0 flex">
         <TrackList state={state} tracks={tracks} genres={genres} filter={filter} onFilter={setFilter}
           selectedId={selectedId} playingId={player.track?.track_id ?? ''} onSelect={select}
@@ -117,10 +122,9 @@ export default function App() {
       </div>
       <Player player={player} />
       {notice && <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-md bg-ink-600 border border-line shadow-xl max-w-[70%] select-text">{notice}</div>}
-      {sheet === 'welcome' && <Welcome state={state} onClose={() => { localStorage.setItem(WELCOMED, '1'); setSheet(''); }}
-        onSettings={() => { localStorage.setItem(WELCOMED, '1'); setSheet('settings'); }} />}
+      {sheet === 'welcome' && <Welcome onClose={pasted => { localStorage.setItem(WELCOMED, '1'); if (pasted) setLink(pasted); setSheet(''); void refresh(); }} />}
       {sheet === 'backup' && <BackupSheet state={state} onClose={() => setSheet('')} onChanged={() => void refresh()} />}
-      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet('')} onSaved={() => void refresh()} />}
+      {sheet === 'settings' && <SettingsSheet onClose={() => setSheet('')} onSaved={() => void refresh()} onWelcome={() => setSheet('welcome')} />}
     </div>
   );
 }
