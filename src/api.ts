@@ -13,6 +13,8 @@ export interface Facet { value: string; count: number }
 
 export interface AppState {
   library: string;
+  /** Folders have been saved before: not a first start. */
+  configured: boolean;
   /** This month's tag, e.g. "december_2026": the default for new downloads. */
   month: string;
   genres: string[];
@@ -62,6 +64,7 @@ export const api = {
   settingsGet: (): Promise<Reply> => call('settings:get'),
   settingsSave: (body: Record<string, unknown>): Promise<Reply> => call('settings:save', body),
   chooseFolder: (): Promise<string> => call('settings:choose-folder'),
+  onNetwork: (folder: string): Promise<boolean> => call('folder:on-network', folder),
 };
 
 /** Electron wraps a thrown error's message; this gives back the sentence meant for the user. */

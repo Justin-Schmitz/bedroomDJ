@@ -79,6 +79,9 @@ export class Pipeline {
    */
   constructor(private codeDir: string, private dataDir: string, private python = '', private toolsDir = '') { }
 
+  /** Settings have been saved (or imported) before. */
+  configured(): boolean { return fs.existsSync(path.join(this.dataDir, 'settings.ini')); }
+
   async start(): Promise<void> {
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.port = await freePort();

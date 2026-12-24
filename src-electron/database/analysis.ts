@@ -21,9 +21,10 @@ export class AnalysisManager {
       }
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
+    console.error(`[bedroomDJ] the analysis engine did not start: ${last}`);
     throw new Error(last === 'in use by another app'
-      ? 'The analysis engine could not start because AI DJ is open. Quit AI DJ, then reopen bedroomDJ.'
-      : `The analysis engine did not start (${last}).`);
+      ? 'Tempo and key are off because AI DJ is open. Quit AI DJ, then reopen bedroomDJ.'
+      : 'Tempo and key are not working. Reopen bedroomDJ to try again.');
   }
 
   async analyzeTrack(trackId: string): Promise<boolean> {
