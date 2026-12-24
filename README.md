@@ -11,8 +11,8 @@ are doing and want new music in, analysed and ready to mix without the busywork.
    The tracks are downloaded, given a genre, tagged (the tag goes into Grouping and Comment),
    filed into the genre folders of your library and, if you use one, copied to your backup.
 2. **Decide** – new tracks land under *New*. Click to hear one (it starts where the beat comes in),
-   then keep it (K), drop it (D) or rate it (1–5). A dropped track goes to the Trash and is never
-   downloaded again.
+   then keep it (K), drop it (D) or rate it (1–5). A dropped track goes to the Trash (on Windows the
+   Recycle Bin) and is never downloaded again.
 3. **Set** – pick a tag: *All tracks* orders everything in tempo groups, *Beat-matched* picks one
    tempo for a set of the length you give. Export as Rekordbox XML (with beat grid and cues), M3U or CSV.
 
@@ -20,14 +20,25 @@ Every track is analysed in the background: tempo, key, energy, beat grid, intro 
 
 ## Install
 
-Download the disk image from the [latest release](https://github.com/Justin-Schmitz/bedroomDJ/releases/latest)
-(Apple Silicon Macs), open it and drag bedroomDJ to Applications.
+Both downloads are on the [latest release](https://github.com/Justin-Schmitz/bedroomDJ/releases/latest).
 
-The first time, macOS holds the app back because it is not signed with an Apple Developer ID:
-open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+**Mac** (Apple Silicon): download the file ending in `mac-arm64.dmg`, open it and drag bedroomDJ to
+Applications. The first time, macOS holds the app back because it is not signed with an Apple
+Developer ID: open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+
+**Windows** (10 or 11, 64-bit): download the file ending in `win-x64-setup.exe` and open it. It
+installs for you alone and needs no administrator rights. The installer is not signed, so Windows
+warns about it:
+
+- The browser may say the file "isn't commonly downloaded". Choose to keep it.
+- A blue window says **Windows protected your PC**. Press **More info**, then **Run anyway**.
+- Some work computers, and Windows 11 with Smart App Control on, block unsigned apps completely.
+  bedroomDJ cannot be installed there.
+
+To check that a download is the file published here, compare it with `SHA256SUMS.txt` on the release page.
 
 Nothing else to install. The downloader (yt-dlp), FFmpeg, Python and the analysis engine are all
-inside the app, which is why it is about 1.3 GB.
+inside the app, which is why it is about 1.3 GB on a Mac.
 
 ## Good to know
 
@@ -37,8 +48,24 @@ inside the app, which is why it is about 1.3 GB.
   playlists may be cut off at about 100 tracks). Each track is fetched from YouTube Music and
   skipped if no version of the same length is found.
 - **Backup** is optional: a second copy of the library on another disk or a network share.
-  Without one the app uses your library and downloads folders only.
+  Without one the app uses your library and downloads folders only. On a Mac the app can connect a
+  network share for you; on Windows, connect it in File Explorer first.
 - Only download music you have the right to.
+
+## What has been tested
+
+Every change is tested on macOS and Windows machines at GitHub, and each release is tested as packed.
+
+| | Mac | Windows |
+| --- | --- | --- |
+| First start, settings, genre change, drop | tested | tested, with the real Recycle Bin |
+| Download, tag, file, analyse, build a set, export | tested in the packed app, with a file from a test server | the same, in the installed app |
+| Install and uninstall | used on a real Mac | silently, on GitHub's Windows Server |
+| Download of a real YouTube or Spotify playlist | used on a real Mac | **not tested** |
+| Backup to a network drive | used on a real Mac | **not tested** (a second folder is) |
+| The unsigned-app warnings, on a home PC with Windows 10 or 11 | – | **not tested** |
+
+If something does not work on Windows, please [open an issue](https://github.com/Justin-Schmitz/bedroomDJ/issues).
 
 ## Where it comes from
 
@@ -51,16 +78,20 @@ What else is inside the app, and under which licences: [THIRD_PARTY.md](THIRD_PA
 
 ## Building it
 
-Needs an Apple Silicon Mac with Node 22, Python 3.11, Xcode's command line tools and, for the
-FFmpeg build, `brew install pkgconf rubberband lame mpg123`.
+Each system's app is built on that system, with Node 22 and Python 3.11:
+
+- an Apple Silicon Mac, with Xcode's command line tools and, for the FFmpeg build,
+  `brew install pkgconf rubberband lame mpg123`;
+- 64-bit Windows, with Git for Windows. Run the `scripts/*.sh` files in Git Bash.
 
     npm ci
-    npm run vendor         # once: fetch yt-dlp, deno and Python; build the engine and FFmpeg (about 20 min)
+    npm run vendor         # once: fetch yt-dlp, deno and Python; build the engine and, on a Mac, FFmpeg (about 20 min)
     npm run electron:dev   # run from source
     npm test               # unit tests (TypeScript and Python)
     npm run test:e2e       # the running app, in throwaway profiles and folders
     npm run typecheck
-    npm run app            # build release/bedroomDJ-<version>-mac-arm64.dmg
+    npm run app            # on a Mac: release/bedroomDJ-<version>-mac-arm64.dmg
+    npm run app:win        # on Windows: release/bedroomDJ-<version>-win-x64-setup.exe
 
 - `src/` – the screen (React).
 - `src-electron/` – the app: library database, analysis queue, set builder, export.
@@ -68,7 +99,8 @@ FFmpeg build, `brew install pkgconf rubberband lame mpg123`.
 - `scripts/` – what fetches and builds the parts in `vendor/` (not in the repository).
 
 A release is made by pushing a tag `vX.Y.Z` that matches `version` in `package.json`: the
-Release workflow tests, builds, smoke-tests the packed app and publishes the disk image.
+Release workflow tests, builds and tries out the packed app on both systems, then publishes the disk
+image, the Windows installer and their checksums together.
 
 The analysis engine listens on a fixed local port, which the AI DJ app also uses: only one of the
 two can be open at a time.

@@ -18,6 +18,7 @@ import { backfillMixability } from './audio/mixability';
 import { generateHotCues } from './audio/cues';
 import { Pipeline, djToolsSettingsPath, importDjTools } from './pipeline';
 import { onNetwork } from './folders';
+import { program, pythonIn, stopProgram, WINDOWS } from './platform';
 import { cleanTag } from './tag';
 import { SetParams } from '../src/types';
 
@@ -36,6 +37,7 @@ let sidecar: ChildProcess | null = null;
 let win: BrowserWindow | null = null;
 
 app.setName('bedroomDJ');
+if (WINDOWS) app.setAppUserModelId('app.bedroomdj');
 // For automated end-to-end tests only: keep the app's data in a folder of the test's own.
 const sandbox = !!process.env.BDJ_USER_DATA && path.isAbsolute(process.env.BDJ_USER_DATA);
 if (sandbox) app.setPath('userData', process.env.BDJ_USER_DATA!);
@@ -45,11 +47,11 @@ const activity = { engine: 'starting' as 'starting' | 'ready' | 'error', engineE
 
 const send = (channel: string, payload?: unknown) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 const changed = () => send('changed');
-const expand = (p: string) => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
+const expand = (p: string) => (p === '~' || /^~[\\/]/.test(p) ? path.join(os.homedir(), p.slice(1)) : p);
 
 // ── First run: bring over what the two older apps already know ───────────────
 
-/** The AI DJ library with the most analysed tracks, if that app was used on this Mac. */
+/** The AI DJ library with the most analysed tracks, if that app was used on this computer. */
 function aiDjLibrary(): string | null {
   const base = app.getPath('appData');
   let best: string | null = null, most = 0;
@@ -91,7 +93,7 @@ const shipped = (...parts: string[]) => (app.isPackaged
   : path.join(app.getAppPath(), 'vendor', ...parts));
 
 function sidecarBinary(): string {
-  return process.env.BDJ_SIDECAR || shipped('mlsidecar', 'mlsidecar');
+  return process.env.BDJ_SIDECAR || shipped('mlsidecar', program('mlsidecar'));
 }
 
 let analysisRun: Promise<void> | null = null;
@@ -123,12 +125,13 @@ async function startEngine(apiKey: string): Promise<void> {
     activity.engineError = 'Tempo and key are missing from this build.';
     return;
   }
-  sidecar = spawn(bin, [], { env: { ...process.env, AIDJ_ML_KEY: apiKey }, stdio: ['ignore', 'pipe', 'pipe'] });
+  sidecar = spawn(bin, [], { env: { ...process.env, AIDJ_ML_KEY: apiKey }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   sidecar.stdout?.on('data', d => console.log('[engine]', d.toString().trim()));
   sidecar.stderr?.on('data', d => console.error('[engine]', d.toString().trim()));
   sidecar.on('error', err => console.error('[bedroomDJ] engine failed to start:', err));
   try {
-    await analysis.waitForSidecar(90);
+    // Windows checks every file of a newly installed program the first time it runs.
+    await analysis.waitForSidecar(WINDOWS ? 240 : 90);
     activity.engine = 'ready';
     // A track whose analysis failed last time gets another try on each start.
     await db.run('UPDATE tracks SET is_analyzed = 0 WHERE is_analyzed = -1');
@@ -179,8 +182,9 @@ async function initBackend(): Promise<void> {
   structure.onProgress = p => { if (p.status !== 'running') changed(); };
 
   const codeDir = app.isPackaged ? path.join(process.resourcesPath, 'pipeline') : path.join(app.getAppPath(), 'pipeline');
-  pipeline = new Pipeline(codeDir, pipelineData, shipped('python', 'bin', 'python3'), shipped('tools'));
-  if (!process.env.BDJ_FFMPEG && fs.existsSync(shipped('tools', 'ffmpeg'))) process.env.BDJ_FFMPEG = shipped('tools', 'ffmpeg');
+  pipeline = new Pipeline(codeDir, pipelineData, pythonIn(shipped('python')), shipped('tools'));
+  const ffmpeg = shipped('tools', program('ffmpeg'));
+  if (!process.env.BDJ_FFMPEG && fs.existsSync(ffmpeg)) process.env.BDJ_FFMPEG = ffmpeg;
   await pipeline.start();
 
   await hotCues.syncGridTempos();
@@ -272,7 +276,20 @@ function registerIpc(): void {
     if (!t) return { ok: true };
     let reply: { ok: boolean; output?: string } = { ok: true };
     if (fs.existsSync(t.file_path)) {
-      reply = await pipeline.call('drop', { path: t.file_path, stars: t.rating, artist: t.artist, title: t.title });
+      const what = { path: t.file_path, stars: t.rating, artist: t.artist, title: t.title };
+      if (WINDOWS && !process.env.BDJ_TRASH) {
+        // The Recycle Bin is not a folder files can be moved into: Windows has to do it. A drive
+        // without one (some USB and network drives) refuses, and the file then stays where it is.
+        reply = await pipeline.call('drop_start', what);
+        if (!reply.ok) return reply;
+        const { rel, files } = reply as unknown as { rel: string; files: string[] };
+        try { await shell.trashItem(files[0]); } catch (e) {
+          console.error('[bedroomDJ] Recycle Bin:', e);
+          return { ok: false, output: 'Windows could not move this track to the Recycle Bin, so it is still there. If it is playing in another program, close that and try again.' };
+        }
+        for (const extra of files.slice(1)) await shell.trashItem(extra).catch(() => null);
+        reply = await pipeline.call('drop_finish', { rel });
+      } else reply = await pipeline.call('drop', what);
       if (fs.existsSync(t.file_path)) return { ok: false, output: reply.output || 'The file could not be moved to the Trash.' };
     }
     await tracks.deleteTrack(t.track_id);
@@ -355,12 +372,8 @@ function registerIpc(): void {
   handle('settings:get', () => pipeline.call('settings_get'));
   handle('settings:save', async (body: Record<string, unknown>) => {
     // bedroomDJ never writes to openDJ: no smart lists, whatever the form sends.
-    const reply = await pipeline.call('settings_save', { ...body, month_lists: false });
-    if (reply.ok) {
-      await new Promise(r => setTimeout(r, 800));     // the server restarts itself with the new settings
-      await pipeline.waitUntilUp();
-      await rescan('kept');
-    }
+    const reply = await pipeline.saveSettings({ ...body, month_lists: false });
+    if (reply.ok) await rescan('kept');
     return reply;
   });
   handle('folder:on-network', (folder: string) => onNetwork(String(folder)));
@@ -374,17 +387,22 @@ function createWindow(): void {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 1080, minHeight: 640,
     backgroundColor: '#0e0e12',
-    titleBarStyle: 'hiddenInset',
+    // The top bar is the title bar; on Windows its buttons are drawn over the right-hand end.
+    ...(WINDOWS
+      ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#15151b', symbolColor: '#9a9aa8', height: 51 } }
+      : { titleBarStyle: 'hiddenInset' as const }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, sandbox: false },
   });
-  win.loadURL(app.isPackaged ? `file://${path.join(__dirname, '../../dist/index.html')}` : (process.env.BDJ_DEV_URL || 'http://localhost:1421'));
+  if (WINDOWS) win.removeMenu();
+  if (app.isPackaged) void win.loadFile(path.join(__dirname, '../../dist/index.html'));
+  else void win.loadURL(process.env.BDJ_DEV_URL || 'http://localhost:1421');
   if (process.env.BDJ_DEVTOOLS === '1') win.webContents.openDevTools();
   win.on('closed', () => { win = null; });
 }
 
 function shutDown(): void {
   if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
-  sidecar?.kill('SIGTERM');
+  stopProgram(sidecar);
   pipeline?.stop();
 }
 

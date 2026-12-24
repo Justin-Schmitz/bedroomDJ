@@ -3,6 +3,7 @@ import { CuePoint, Playlist, SetParams, Track } from './types';
 declare global {
   interface Window {
     bdj: {
+      platform: string;
       invoke: (channel: string, ...args: unknown[]) => Promise<any>;
       on: (channel: string, listener: (payload: any) => void) => () => void;
     };
