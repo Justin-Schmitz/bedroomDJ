@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 const packed = !!process.env.BDJ_PACKED;
 export default defineConfig({
   test: {
+    globalSetup: 'tests/e2e/electron.ts',
     include: [packed ? 'tests/packed/**/*.e2e.ts' : 'tests/e2e/**/*.e2e.ts'],
     maxWorkers: 3, testTimeout: packed ? 900_000 : 90_000, hookTimeout: 60_000,
   },
