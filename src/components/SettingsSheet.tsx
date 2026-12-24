@@ -5,7 +5,7 @@ import { Sheet } from './Sheet';
 type Form = Record<string, any>;
 
 /** Folders, backup, Discogs token and the genre folders: the pipeline's own settings. */
-export function SettingsSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function SettingsSheet({ onClose, onSaved, onWelcome }: { onClose: () => void; onSaved: () => void; onWelcome: () => void }) {
   const [form, setForm] = useState<Form | null>(null);
   const [token, setToken] = useState('');
   /** Off: the app works with the library and downloads folders alone. */
@@ -71,6 +71,7 @@ export function SettingsSheet({ onClose, onSaved }: { onClose: () => void; onSav
         {lines('aliases', 'Other names for a genre', 'name = genre', 4)}
         {lines('labels', 'Labels and channels', 'label = genre', 4)}
         <div className="flex items-center gap-3 mt-2">
+          <button className="text-text-dim hover:text-text shrink-0" onClick={onWelcome}>Show the welcome again</button>
           <span className="flex-1 text-bad text-[12px]">{error}</span>
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn-go" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button>

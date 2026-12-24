@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { api, AppState, errorText, Job } from '../api';
 
 interface Props {
   state: AppState;
+  /** A link pasted in the welcome, ready to get. A new object each time: the same link can come twice. */
+  link: { text: string };
   job: Job | null;
   onJob: (job: Job) => void;
   onBackup: () => void;
@@ -11,7 +13,7 @@ interface Props {
 }
 
 /** Paste a link, name the tag, press Get: everything up to "analysed" follows on its own. */
-export function TopBar({ state, job, onJob, onBackup, onSettings, onHelp }: Props) {
+export function TopBar({ state, link, job, onJob, onBackup, onSettings, onHelp }: Props) {
   const [url, setUrl] = useState('');
   const [tag, setTag] = useState('');
   const [error, setError] = useState('');
@@ -19,6 +21,9 @@ export function TopBar({ state, job, onJob, onBackup, onSettings, onHelp }: Prop
   const running = !!job && job.started && !job.done;
 
   useEffect(() => { if (!tag && state.month) setTag(state.month); }, [state.month]);  // eslint-disable-line
+
+  // Before the screen is drawn: the welcome never closes onto an empty field.
+  useLayoutEffect(() => { if (link.text) setUrl(link.text); }, [link]);
 
   const start = async () => {
     setError('');
@@ -42,7 +47,7 @@ export function TopBar({ state, job, onJob, onBackup, onSettings, onHelp }: Prop
   }
   const a = state.activity;
   const side = a.engine === 'error' ? a.engineError
-    : a.engine === 'starting' ? 'Starting the analysis engine…'
+    : a.engine === 'starting' ? 'Getting ready to analyse…'
       : state.counts.waiting > 0 ? `Analysing · ${state.counts.waiting} to go`
         : state.counts.failed > 0 ? `${state.counts.failed} could not be analysed` : '';
   const problem = state.problems[0];

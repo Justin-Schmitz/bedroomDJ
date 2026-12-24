@@ -9,6 +9,7 @@
     "electron:dev": "tsc -p tsconfig.electron.json && concurrently \"npm run dev\" \"wait-on http://localhost:1421 && electron .\"",
     "app": "npm run build && electron-builder --mac --publish=never",
     "test": "vitest run && python3 -m unittest discover -s tests/pipeline -v",
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.mts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "vendor": "scripts/fetch-tools.sh && scripts/build-engine.sh"
   },
@@ -29,6 +30,7 @@
     "concurrently": "10.1.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^8.4.4",

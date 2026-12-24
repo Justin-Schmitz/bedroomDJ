@@ -17,6 +17,7 @@ import { exportM3U, exportRekordboxXml, exportCsv, ExportCue } from './playlist/
 import { backfillMixability } from './audio/mixability';
 import { generateHotCues } from './audio/cues';
 import { Pipeline, djToolsSettingsPath, importDjTools } from './pipeline';
+import { onNetwork } from './folders';
 import { cleanTag } from './tag';
 import { SetParams } from '../src/types';
 
@@ -36,7 +37,8 @@ let win: BrowserWindow | null = null;
 
 app.setName('bedroomDJ');
 // For automated end-to-end tests only: keep the app's data in a folder of the test's own.
-if (process.env.BDJ_USER_DATA && path.isAbsolute(process.env.BDJ_USER_DATA)) app.setPath('userData', process.env.BDJ_USER_DATA);
+const sandbox = !!process.env.BDJ_USER_DATA && path.isAbsolute(process.env.BDJ_USER_DATA);
+if (sandbox) app.setPath('userData', process.env.BDJ_USER_DATA!);
 
 /** What the status line shows. */
 const activity = { engine: 'starting' as 'starting' | 'ready' | 'error', engineError: '', analysing: false, startup: '' };
@@ -65,6 +67,7 @@ function aiDjLibrary(): string | null {
 }
 
 async function firstRunImports(dbPath: string, pipelineData: string): Promise<void> {
+  if (sandbox) return;      // a test profile starts empty: never with this computer's real library and folders
   if (!fs.existsSync(dbPath)) {
     const from = aiDjLibrary();
     if (from) {
@@ -117,7 +120,7 @@ async function startEngine(apiKey: string): Promise<void> {
   const bin = sidecarBinary();
   if (!fs.existsSync(bin)) {
     activity.engine = 'error';
-    activity.engineError = 'The analysis engine is missing from this build.';
+    activity.engineError = 'Tempo and key are missing from this build.';
     return;
   }
   sidecar = spawn(bin, [], { env: { ...process.env, AIDJ_ML_KEY: apiKey }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -219,7 +222,7 @@ function registerIpc(): void {
              COALESCE(SUM(is_analyzed = 0 OR (is_analyzed = 1 AND NOT EXISTS (SELECT 1 FROM track_structure s WHERE s.track_id = tracks.track_id))), 0) AS waiting,
              COALESCE(SUM(is_analyzed = -1), 0) AS failed FROM tracks`);
     return {
-      library: status.library, month: status.month, genres: status.genres ?? [],
+      library: status.library, configured: pipeline.configured(), month: status.month, genres: status.genres ?? [],
       backup: { set: !!status.backup_set, connected: !!status.nas, canConnect: !!status.backup_set && !!status.can_connect, folder: status.archive ?? '' },
       // bedroomDJ never uses openDJ, so that check of the pipeline's does not apply here.
       problems: ((status.problems ?? []) as string[]).filter(p => !/openDJ/.test(p)),
@@ -360,6 +363,7 @@ function registerIpc(): void {
     }
     return reply;
   });
+  handle('folder:on-network', (folder: string) => onNetwork(String(folder)));
   handle('settings:choose-folder', async () => {
     const picked = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] });
     return picked.canceled ? '' : picked.filePaths[0];

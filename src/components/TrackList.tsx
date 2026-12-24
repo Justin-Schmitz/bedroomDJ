@@ -60,7 +60,7 @@ export function TrackList(p: Props) {
           <div className="h-full flex items-center justify-center text-text-faint px-8 text-center">
             {filter.view === 'new' && !filter.search && !filter.tag && !filter.genre
               ? 'Nothing waiting. Paste a playlist link above to get new music.'
-              : state.counts.total === 0 ? `No tracks in ${state.library} yet.` : 'No tracks match.'}
+              : state.counts.total === 0 ? 'No tracks yet. Paste a playlist link above to get your first ones.' : 'No tracks match.'}
           </div>
         ) : (
           <table className="w-full table-fixed border-collapse">
