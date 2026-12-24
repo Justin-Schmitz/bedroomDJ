@@ -8,7 +8,7 @@ files:
   - dist-electron/**/*
   - package.json
 extraResources:
-  # Download / tag / file / backup, run with the system's Python 3.
+  # Download / tag / file / backup, run with the Python the app ships.
   - from: pipeline/
     to: pipeline/
     filter: ["**/*", "!**/__pycache__/**"]
@@ -20,17 +20,29 @@ extraResources:
     to: tools/
   - from: vendor/python/
     to: python/
-artifactName: ${productName}-${version}-mac-${arch}.${ext}
 mac:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
   target:
     - target: dmg
       arch: [arm64]
   icon: assets/icon.icns
   category: public.app-category.music
-  # No Developer ID: scripts/sign.sh signs the built app ad hoc (Apple Silicon runs no unsigned code).
+  # No Developer ID: scripts/after-pack.js signs the built app ad hoc (Apple Silicon runs no unsigned code).
   identity: null
 dmg:
   sign: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.png
+# One click, for this user only: no administrator rights, no questions. Uninstalling leaves the
+# music and the app's data alone. Not signed: the README says what Windows shows the first time.
+nsis:
+  artifactName: ${productName}-${version}-win-${arch}-setup.${ext}
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
 publish: null
 # "normal": "maximum" takes very long on a 1 GB payload for little gain.
 compression: normal
