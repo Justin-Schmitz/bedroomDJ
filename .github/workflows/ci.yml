@@ -14,9 +14,18 @@ permissions:
 
 jobs:
   test:
-    name: Typecheck, tests, build
-    runs-on: macos-latest
+    name: Typecheck, tests, build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS }
+          - { os: windows-latest, name: Windows }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -39,14 +48,24 @@ jobs:
         run: npx vitest run
 
       - name: Tests (pipeline)
-        run: python3 -m unittest discover -s tests/pipeline -v
+        run: python -m unittest discover -s tests/pipeline -v
 
       - name: Build
         run: npm run build
 
       # The real app in throwaway profiles, without the analysis engine.
-      - name: Tests (first start and settings, in the running app)
+      - name: Tests (first start, settings, library, in the running app)
         run: npx vitest run --config vitest.e2e.config.mts
+        env:
+          BDJ_SHOTS: ${{ runner.temp }}/screens
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-${{ matrix.name }}
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Shell scripts
         run: bash -n scripts/fetch-tools.sh && bash -n scripts/build-engine.sh
