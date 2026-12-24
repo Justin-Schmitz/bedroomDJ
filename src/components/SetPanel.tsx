@@ -45,7 +45,7 @@ export function SetPanel({ state, listTag, playingId, onPlay }: Props) {
   };
 
   return (
-    <div className="w-[380px] shrink-0 border-l border-line bg-ink-800 flex flex-col">
+    <div className="set-panel w-[380px] shrink-0 border-l border-line bg-ink-800 flex flex-col">
       <div className="shrink-0 p-4 space-y-3 border-b border-line">
         <div className="label">Set</div>
         <select className="field w-full font-mono text-[12px]" value={tag} onChange={e => setTag(e.target.value)} aria-label="Tag for the set">

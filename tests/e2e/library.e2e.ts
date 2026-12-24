@@ -26,6 +26,11 @@ describe('tracks in the library', () => {
     await inMain(page);
     const row = page.getByRole('row').filter({ hasText: 'Bin Me' });
     await row.waitFor(); await shot(page, 'library');
+    if (WINDOWS) {                                                               // the smallest window still shows track names
+      await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1080, 700));
+      await expect.poll(async () => (await page.getByRole('columnheader', { name: 'Track' }).boundingBox())!.width).toBeGreaterThan(200);
+      await shot(page, 'library-small-window');
+    }
     expect(await page.getByRole('row').count()).toBe(3);                         // the header and two tracks
 
     await row.getByLabel('Genre').selectOption('Techno');

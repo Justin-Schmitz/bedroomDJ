@@ -64,15 +64,15 @@ export function TrackList(p: Props) {
               : state.counts.total === 0 ? 'No tracks yet. Paste a playlist link above to get your first ones.' : 'No tracks match.'}
           </div>
         ) : (
-          <table className="w-full table-fixed border-collapse">
+          <table className="tracks w-full table-fixed border-collapse">
             <thead className="sticky top-0 bg-ink-900 z-10">
               <tr className="label text-left h-8">
                 <th className="font-normal pl-4">Track</th>
-                <th className="font-normal w-[150px]">Genre</th>
-                <th className="font-normal w-[130px]">Tag</th>
+                <th className="col-genre font-normal w-[150px]">Genre</th>
+                <th className="col-tag font-normal w-[130px]">Tag</th>
                 <th className="font-normal w-[52px] text-right">BPM</th>
                 <th className="font-normal w-[44px] text-center">Key</th>
-                <th className="font-normal w-[60px]">Energy</th>
+                <th className="col-energy font-normal w-[60px]">Energy</th>
                 <th className="font-normal w-[84px]">Rating</th>
                 <th className="w-[128px]" />
               </tr>
@@ -103,7 +103,7 @@ export function TrackList(p: Props) {
                     <td className="truncate font-mono text-[11px] text-text-dim pr-2">{t.grouping}</td>
                     <td className="text-right font-mono text-[12px]">{t.bpm ? t.bpm.toFixed(0) : <span className="text-text-faint">{t.is_analyzed === -1 ? '!' : waiting ? '…' : ''}</span>}</td>
                     <td className="text-center font-mono text-[12px]">{t.key_camelot}</td>
-                    <td>{t.energy != null && <div className="w-10 h-1 rounded bg-ink-600 overflow-hidden"><div className="h-full bg-text-dim" style={{ width: `${Math.round(Math.max(0, Math.min(1, t.energy)) * 100)}%` }} /></div>}</td>
+                    <td className="col-energy">{t.energy != null && <div className="w-10 h-1 rounded bg-ink-600 overflow-hidden"><div className="h-full bg-text-dim" style={{ width: `${Math.round(Math.max(0, Math.min(1, t.energy)) * 100)}%` }} /></div>}</td>
                     <td><Stars value={t.rating} onChange={n => p.onRate(t, n)} /></td>
                     <td className="pr-3 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                       <span className={on ? '' : 'opacity-0 group-hover:opacity-100'}>
