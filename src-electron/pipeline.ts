@@ -11,16 +11,19 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as net from 'net';
 import * as path from 'path';
+import { stopProgram, WINDOWS } from './platform';
 
 export interface PipelineReply { ok: boolean; output?: string;[key: string]: any }
 
+/** With this code the server leaves to be started again with new settings (Windows; see djui.py). */
+const RESTART = 75;
 const PYTHONS = ['/usr/bin/python3', '/opt/homebrew/bin/python3', '/usr/local/bin/python3'];
 
 /** The app's own Python when it ships one; a system Python only when run from source without it. */
 export function findPython(bundled = '', env = process.env): string {
   if (env.BDJ_PYTHON) return env.BDJ_PYTHON;
   if (bundled && fs.existsSync(bundled)) return bundled;
-  return PYTHONS.find(p => fs.existsSync(p)) ?? 'python3';
+  return PYTHONS.find(p => fs.existsSync(p)) ?? (WINDOWS ? 'python' : 'python3');
 }
 
 function freePort(): Promise<number> {
@@ -33,6 +36,7 @@ function freePort(): Promise<number> {
 
 /** Where an installed DJ Tools keeps its settings file, read from its app bundle. '' if there is none. */
 export function djToolsSettingsPath(home: string): string {
+  if (process.platform !== 'darwin') return '';
   for (const app of ['/Applications/DJ Tools.app', path.join(home, 'Applications', 'DJ Tools.app')]) {
     const plist = path.join(app, 'Contents', 'Info.plist');
     if (!fs.existsSync(plist)) continue;
@@ -75,7 +79,7 @@ export class Pipeline {
   /**
    * `codeDir` holds the Python files; `dataDir` holds settings.ini and data/.
    * `python` and `toolsDir` (yt-dlp, ffmpeg, deno) are the copies the app ships; where one is
-   * missing (run from source without them) the Mac's own is used.
+   * missing (run from source without them) the computer's own is used.
    */
   constructor(private codeDir: string, private dataDir: string, private python = '', private toolsDir = '') { }
 
@@ -85,23 +89,48 @@ export class Pipeline {
   async start(): Promise<void> {
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.port = await freePort();
+    this.launch();
+    await this.waitUntilUp();
+  }
+
+  private launch(): void {
     const tools = this.toolsDir && fs.existsSync(this.toolsDir) ? this.toolsDir : '';
-    this.proc = spawn(findPython(this.python), ['-u', path.join(this.codeDir, 'bdj_server.py')], {
+    const proc = spawn(findPython(this.python), ['-u', path.join(this.codeDir, 'bdj_server.py')], {
       env: {
         ...process.env,
         // The app's own tools come first, for the pipeline and for everything it starts.
         ...(tools ? { BDJ_TOOLS: tools, PATH: `${tools}${path.delimiter}${process.env.PATH ?? ''}` } : {}),
         BDJ_TOKEN: this.token, DJUI_PORT: String(this.port), DJUI_NO_BROWSER: '1',
         DJTOOLS_SETTINGS: path.join(this.dataDir, 'settings.ini'), PYTHONDONTWRITEBYTECODE: '1',
+        // Windows cannot replace a running program: a copy the server started itself would outlive the app.
+        ...(WINDOWS ? { DJUI_RESTART_EXIT: String(RESTART) } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     });
-    this.proc.stderr?.on('data', d => console.error('[pipeline]', d.toString().trim()));
-    this.proc.on('exit', code => { if (!this.stopping) console.error(`[pipeline] stopped (code ${code})`); });
-    await this.waitUntilUp();
+    this.proc = proc;
+    proc.stdout?.resume();
+    proc.stderr?.on('data', d => console.error('[pipeline]', d.toString().trim()));
+    proc.on('error', e => console.error('[pipeline] did not start:', e.message));
+    proc.on('exit', code => {
+      if (this.stopping) return;
+      if (WINDOWS && code === RESTART) this.launch();
+      else console.error(`[pipeline] stopped (code ${code})`);
+    });
   }
 
-  /** The server restarts itself after a settings save; this waits for it to answer again. */
+  /** Save the settings, then wait until the server runs with them. */
+  async saveSettings(body: Record<string, unknown>): Promise<PipelineReply> {
+    const before = this.proc;
+    const reply = await this.call('settings_save', body);
+    if (!reply.ok) return reply;
+    if (WINDOWS) for (let i = 0; i < 100 && this.proc === before; i++) await new Promise(r => setTimeout(r, 100));
+    else await new Promise(r => setTimeout(r, 800));     // it swaps itself for a new copy in place
+    await this.waitUntilUp();
+    return reply;
+  }
+
+  /** Wait for the server to answer. */
   async waitUntilUp(seconds = 20): Promise<void> {
     for (let i = 0; i < seconds * 5; i++) {
       try { if ((await this.call('status', {}, 2000)).ok) return; } catch { /* not up yet */ }
@@ -132,7 +161,7 @@ export class Pipeline {
 
   stop(): void {
     this.stopping = true;
-    // SIGTERM also stops a running download (djui handles it).
-    this.proc?.kill('SIGTERM');
+    // Also stops a running download (djui handles SIGTERM; on Windows the whole tree is stopped).
+    stopProgram(this.proc);
   }
 }

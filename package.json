@@ -1,6 +1,6 @@
 {
   "name": "bedroomdj",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "main": "dist-electron/src-electron/main.js",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "tsc && vite build && tsc -p tsconfig.electron.json",
     "electron:dev": "tsc -p tsconfig.electron.json && concurrently \"npm run dev\" \"wait-on http://localhost:1421 && electron .\"",
     "app": "npm run build && electron-builder --mac --publish=never",
+    "app:win": "npm run build && electron-builder --win --publish=never",
     "test": "vitest run && python3 -m unittest discover -s tests/pipeline -v",
     "test:e2e": "npm run build && vitest run --config vitest.e2e.config.mts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",

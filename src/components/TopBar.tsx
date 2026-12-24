@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { api, AppState, errorText, Job } from '../api';
+import { WINDOWS } from '../platform';
 
 interface Props {
   state: AppState;
@@ -54,7 +55,8 @@ export function TopBar({ state, link, job, onJob, onBackup, onSettings, onHelp }
 
   return (
     <div className="shrink-0 border-b border-line bg-ink-800">
-      <div className="drag flex items-center gap-2 pl-[84px] pr-3 h-[52px]">
+      {/* Room for the window buttons: on the left on a Mac, on the right on Windows. */}
+      <div className={`drag flex items-center gap-2 h-[52px] ${WINDOWS ? 'pl-4 pr-[150px]' : 'pl-[84px] pr-3'}`}>
         <span className="font-semibold tracking-tight text-[15px] mr-2">bedroom<span className="text-accent">DJ</span></span>
         <input className="field no-drag flex-1 min-w-0 select-text" placeholder="Paste a YouTube or Spotify link or playlist" value={url}
           onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && url.trim() && !running) void start(); }} disabled={running} />
