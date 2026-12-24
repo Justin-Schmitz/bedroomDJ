@@ -44,5 +44,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The real app in throwaway profiles, without the analysis engine.
+      - name: Tests (first start and settings, in the running app)
+        run: npx vitest run --config vitest.e2e.config.mts
+
       - name: Shell scripts
         run: bash -n scripts/fetch-tools.sh && bash -n scripts/build-engine.sh
