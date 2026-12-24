@@ -6,4 +6,5 @@ Parts of this software come from AI DJ
 licensed under the Apache License, Version 2.0: the set builder, the exporters,
 the cue and mixability code and the library database (src-electron/), changed
 for this app. The analysis engine the app ships is AI DJ's ml-sidecar, built
-unchanged from the commit pinned in scripts/build-engine.sh.
+unchanged from the commit pinned in scripts/build-engine.sh, on macOS and on
+Windows. The other programs inside the app are listed in THIRD_PARTY.md.
