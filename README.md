@@ -31,6 +31,8 @@ inside the app, which is why it is about 1.3 GB.
 
 ## Good to know
 
+- **First start:** four short screens, of which only the first asks something: where your backup is,
+  if you have one. Skip them if you like; they are under **Help** whenever you want them.
 - **Spotify links:** only the track names are read from Spotify (the playlist must be public; long
   playlists may be cut off at about 100 tracks). Each track is fetched from YouTube Music and
   skipped if no version of the same length is found.
@@ -56,6 +58,7 @@ FFmpeg build, `brew install pkgconf rubberband lame mpg123`.
     npm run vendor         # once: fetch yt-dlp, deno and Python; build the engine and FFmpeg (about 20 min)
     npm run electron:dev   # run from source
     npm test               # unit tests (TypeScript and Python)
+    npm run test:e2e       # the running app, in throwaway profiles and folders
     npm run typecheck
     npm run app            # build release/bedroomDJ-<version>-mac-arm64.dmg
 
