@@ -26,7 +26,6 @@ case "$(uname -sm)" in
     ;;
   MINGW64*x86_64|MSYS*x86_64)
     WINDOWS=1
-    PATH="/usr/bin:$PATH"       # Git Bash's find and tar, not the Windows programs of the same name
     YTDLP_FILE=yt-dlp_win.zip
     YTDLP_SHA256=838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7
     DENO_FILE=deno-x86_64-pc-windows-msvc.zip
@@ -45,7 +44,26 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bdj-tools.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-# Git Bash has sha256sum and, as GitHub runs it, no shasum; an older macOS has shasum only.
+# Git Bash, as GitHub runs it, has no unzip and no shasum, and its "find" and "tar" may be the
+# Windows programs of the same name. So on Windows the unpacking is left to Python, which a build
+# needs anyway (PYTHON=... to name another than "python").
+HOST_PYTHON="${PYTHON:-python}"
+missing=
+for tool in curl awk $([ -n "$WINDOWS" ] && echo "$HOST_PYTHON" || echo unzip tar find); do
+  command -v "$tool" > /dev/null || missing="$missing $tool"
+done
+command -v sha256sum > /dev/null || command -v shasum > /dev/null || missing="$missing sha256sum"
+[ -z "$missing" ] || { echo "Not found on this computer:$missing" >&2; exit 2; }
+
+unpack() {  # unpack ARCHIVE FOLDER
+  if [ -n "$WINDOWS" ]; then
+    case "$1" in *.zip) "$HOST_PYTHON" -m zipfile -e "$1" "$2" ;; *) "$HOST_PYTHON" -m tarfile -e "$1" "$2" ;; esac
+  else
+    case "$1" in *.zip) unzip -q "$1" -d "$2" ;; *) tar -xzf "$1" -C "$2" ;; esac
+  fi
+}
+
+# An older macOS has shasum only.
 sha256() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'; }
 
 fetch() {  # fetch URL SHA256 FILE
@@ -62,13 +80,13 @@ if [ "$(cat "$TOOLS/yt-dlp.version" 2>/dev/null)" != "$YTDLP_VERSION" ]; then
   fetch "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/$YTDLP_FILE" "$YTDLP_SHA256" "$WORK/yt-dlp.zip"
   if [ -n "$WINDOWS" ]; then
     rm -rf "$TOOLS/_internal" "$TOOLS/yt-dlp.exe"
-    unzip -q "$WORK/yt-dlp.zip" -d "$TOOLS"          # yt-dlp.exe and its _internal folder
+    unpack "$WORK/yt-dlp.zip" "$TOOLS"               # yt-dlp.exe and its _internal folder
     # Its messages in UTF-8, as the pipeline reads them, not in the computer's own code page.
     echo "--encoding utf-8" > "$TOOLS/yt-dlp.conf"
   else
     rm -rf "$TOOLS/yt-dlp_macos" "$TOOLS/yt-dlp"
     mkdir "$TOOLS/yt-dlp_macos"
-    unzip -q "$WORK/yt-dlp.zip" -d "$TOOLS/yt-dlp_macos"
+    unpack "$WORK/yt-dlp.zip" "$TOOLS/yt-dlp_macos"
     # The pipeline looks for a program called "yt-dlp".
     printf '#!/bin/sh\nexec "$(dirname "$0")/yt-dlp_macos/yt-dlp_macos" "$@"\n' > "$TOOLS/yt-dlp"
     chmod +x "$TOOLS/yt-dlp" "$TOOLS/yt-dlp_macos/yt-dlp_macos"
@@ -80,7 +98,7 @@ if [ "$(cat "$TOOLS/deno.version" 2>/dev/null)" != "$DENO_VERSION" ]; then
   echo "deno $DENO_VERSION"
   fetch "https://github.com/denoland/deno/releases/download/$DENO_VERSION/$DENO_FILE" "$DENO_SHA256" "$WORK/deno.zip"
   rm -f "$TOOLS/deno" "$TOOLS/deno.exe"
-  unzip -q "$WORK/deno.zip" -d "$TOOLS"
+  unpack "$WORK/deno.zip" "$TOOLS"
   [ -n "$WINDOWS" ] || chmod +x "$TOOLS/deno"
   echo "$DENO_VERSION" > "$TOOLS/deno.version"
 fi
@@ -90,7 +108,7 @@ if [ -n "$WINDOWS" ] && [ "$(cat "$TOOLS/ffmpeg.version" 2>/dev/null)" != "$FFMP
   name="ffmpeg-$FFMPEG_VERSION-essentials_build"
   url="https://github.com/GyanD/codexffmpeg/releases/download/$FFMPEG_VERSION/$name.zip"
   fetch "$url" "$FFMPEG_SHA256" "$WORK/ffmpeg.zip"
-  unzip -q "$WORK/ffmpeg.zip" "$name/bin/ffmpeg.exe" "$name/LICENSE" "$name/README.txt" -d "$WORK"
+  unpack "$WORK/ffmpeg.zip" "$WORK"
   mv "$WORK/$name/bin/ffmpeg.exe" "$TOOLS/ffmpeg.exe"
   mv "$WORK/$name/LICENSE" "$TOOLS/FFMPEG-LICENSE-GPLv3.txt"
   # What it was built from and with, including the version of every library inside it.
@@ -104,21 +122,25 @@ if [ "$(cat "$PY/bdj.version" 2>/dev/null)" != "$PYTHON_VERSION+$PYTHON_RELEASE"
   echo "Python $PYTHON_VERSION"
   fetch "https://github.com/astral-sh/python-build-standalone/releases/download/$PYTHON_RELEASE/cpython-$PYTHON_VERSION+$PYTHON_RELEASE-$PYTHON_FILE-install_only_stripped.tar.gz" "$PYTHON_SHA256" "$WORK/python.tgz"
   rm -rf "$PY"
-  tar -xzf "$WORK/python.tgz" -C "$ROOT/vendor"     # unpacks to vendor/python
+  unpack "$WORK/python.tgz" "$ROOT/vendor"          # unpacks to vendor/python
   # The pipeline uses the standard library only: leave out what it never loads.
   if [ -n "$WINDOWS" ]; then
-    LIB="$PY/Lib"; PYTHON="$PY/python.exe"
+    LIB="$PY/Lib"; OWN="$PY/python.exe"
     rm -rf "$PY"/{tcl,include,libs,Scripts} "$PY"/DLLs/{_tkinter,_test*,_ctypes_test}.pyd "$PY"/DLLs/{tcl,tk}*.dll
     rm -rf "$LIB"/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3} "$LIB"/site-packages/pip*
   else
-    LIB="$PY/lib"; PYTHON="$PY/bin/python3"
+    LIB="$PY/lib"; OWN="$PY/bin/python3"
     rm -rf "$PY"/lib/python3.*/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3} "$PY"/lib/python3.*/site-packages/pip* \
            "$PY"/lib/{tcl,tk,itcl,thread}* "$PY"/lib/libtcl* "$PY"/lib/libtk* "$PY/include" "$PY/share"
   fi
   # Compiled once here and never checked against the sources again: at run time Python must not
   # write into the app, which would break its signature on a Mac.
-  find "$PY" -name __pycache__ -type d -prune -exec rm -rf {} +
-  "$PYTHON" -m compileall -q --invalidation-mode unchecked-hash "$LIB" > /dev/null || true
+  if [ -n "$WINDOWS" ]; then
+    "$HOST_PYTHON" -c "import pathlib, shutil, sys; [shutil.rmtree(p) for p in sorted(pathlib.Path(sys.argv[1]).rglob('__pycache__'), reverse=True)]" "$PY"
+  else
+    find "$PY" -name __pycache__ -type d -prune -exec rm -rf {} +
+  fi
+  "$OWN" -m compileall -q --invalidation-mode unchecked-hash "$LIB" > /dev/null || true
   echo "$PYTHON_VERSION+$PYTHON_RELEASE" > "$PY/bdj.version"
 fi
 echo "Tools ready in vendor/."

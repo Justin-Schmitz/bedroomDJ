@@ -205,24 +205,25 @@ jobs:
           size="$(stat -c %s release/*-setup.exe)"
           [ "$size" -lt 2147483648 ] || { echo "Over GitHub's 2 GB per file"; exit 1; }
           MSYS2_ARG_CONV_EXCL='*' release/*-setup.exe /S
-          app="$(cygpath "$LOCALAPPDATA")/Programs/bedroomdj"
-          for i in $(seq 1 60); do [ -f "$app/Uninstall bedroomDJ.exe" ] && break; sleep 2; done
+          # C:\Users\... as Git Bash writes it: /c/Users/...
+          c=/c; d=/d; at="${LOCALAPPDATA//\\//}"; at="${at/#[Cc]:/$c}"; at="${at/#[Dd]:/$d}"
+          app="$at/Programs/bedroomdj"
+          echo "$app"
+          for i in {1..60}; do [ -f "$app/Uninstall bedroomDJ.exe" ] && break; sleep 2; done
           ls "$app"
           res="$app/resources"
-          # Git Bash's own tools before Windows' (its "find" is another program); neither has a
-          # Python, an FFmpeg or a downloader.
+          # Git Bash's own tools and Windows': neither has a Python, an FFmpeg or a downloader.
           export PATH="$res/tools:/usr/bin:/c/Windows/System32:/c/Windows"
           yt-dlp --version
           # It reads the settings file next to it (its messages in UTF-8).
           said="$(yt-dlp -v 2>&1 || true)"
-          echo "$said" | grep -i "portable config" || { echo "$said"; echo "yt-dlp did not read its settings file"; exit 1; }
+          [[ "$said" == *"Portable config"* ]] || { echo "$said"; echo "yt-dlp did not read its settings file"; exit 1; }
           deno --version
           ffmpeg -hide_banner -version | head -1
-          PYTHONDONTWRITEBYTECODE=1 "$res/python/python.exe" -c "import sys, ssl, sqlite3, ctypes; sys.path.insert(0, sys.argv[1]); import bdj_ops, bdj_spotify, djui; print('pipeline ok')" "$(cygpath -w "$res/pipeline")"
+          PYTHONDONTWRITEBYTECODE=1 "$res/python/python.exe" -c "import sys, ssl, sqlite3, ctypes; sys.path.insert(0, sys.argv[1]); import bdj_ops, bdj_spotify, djui; print('pipeline ok')" "$res/pipeline"
           # A new Windows has no Visual C++ runtime: the engine has to bring its own.
-          for dll in vcruntime140.dll vcruntime140_1.dll msvcp140.dll; do
-            find "$res/mlsidecar" -iname "$dll" | grep -q . || { echo "The engine does not bring $dll"; exit 1; }
-          done
+          "$res/python/python.exe" -c "import pathlib, sys; have = {p.name.lower() for p in pathlib.Path(sys.argv[1]).rglob('*.dll')}; gone = [d for d in sys.argv[2:] if d not in have]; sys.exit('The engine does not bring ' + ', '.join(gone) if gone else 0)" "$res/mlsidecar" vcruntime140.dll vcruntime140_1.dll msvcp140.dll
+          echo "engine brings its own Visual C++ runtime"
 
       # First start, settings and library in the installed app, then the whole job.
       - name: Test the installed app
@@ -235,9 +236,10 @@ jobs:
 
       - name: Uninstall
         run: |
-          app="$(cygpath "$LOCALAPPDATA")/Programs/bedroomdj"
+          c=/c; d=/d; at="${LOCALAPPDATA//\\//}"; at="${at/#[Cc]:/$c}"; at="${at/#[Dd]:/$d}"
+          app="$at/Programs/bedroomdj"
           MSYS2_ARG_CONV_EXCL='*' "$app/Uninstall bedroomDJ.exe" /S
-          for i in $(seq 1 60); do [ -e "$app/bedroomDJ.exe" ] || break; sleep 2; done
+          for i in {1..60}; do [ -e "$app/bedroomDJ.exe" ] || break; sleep 2; done
           if [ -e "$app/bedroomDJ.exe" ]; then echo "Still installed"; ls "$app"; exit 1; fi
           echo "uninstalled"
 
